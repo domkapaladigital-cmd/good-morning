@@ -81,14 +81,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "DOM AMBURGUER | Sabor que marca" },
-      { name: "description", content: "Hambúrgueres artesanais, ingredientes seleccionados e muito sabor." },
-      { name: "author", content: "DOM AMBURGUER" },
-      { property: "og:title", content: "DOM AMBURGUER | Sabor que marca" },
+      { title: "Dona MiMY | Uma experiência de sabor" },
+      { name: "description", content: "Conhece a Dona MiMY: uma experiência de sabor, qualidade e atendimento pensado para ti." },
+      { name: "author", content: "Dona MiMY" },
+      { property: "og:title", content: "Dona MiMY | Uma experiência de sabor" },
       { property: "og:description", content: "O teu próximo hambúrguer favorito está aqui." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:site", content: "@DOMAMBURGUER" },
+      { name: "twitter:site", content: "@DONAMIMY" },
     ],
     links: [
       {
