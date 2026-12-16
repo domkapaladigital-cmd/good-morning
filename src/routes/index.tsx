@@ -64,19 +64,88 @@ const projects = [
   {title:"Evaporadora de câmara frigorífica",category:"Câmaras frigoríficas",description:"Unidade evaporadora instalada no interior de uma câmara frigorífica.",image:"https://i.ibb.co/jk8xzhmm/Screenshot-20261216-023435.jpg"},
 ];
 const filters = ["Todos","Climatização","VRF / VRV","AC Cassete","Refrigeração","Câmaras frigoríficas","Contentores Carrier","Manutenção","Chillers e refrigeração"];
-function makeReply(q:string) {
- const s=q.toLowerCase();
- if(/preço|precos|preços|quanto custa|orçamento|orcamento|valor/.test(s)) return "Para encaminhar um orçamento correcto, preciso de perceber o equipamento, o tipo de serviço e a localização. Qual é o seu nome e em que província está?";
- if(/split/.test(s)) return "A DIVACLIMA apresenta serviços de instalação, manutenção e reparação de ar condicionado Split. O que pretende fazer no seu equipamento?";
- if(/cassete/.test(s)) return "Temos serviços de instalação, manutenção e reparação de ar condicionado Cassete. É para um escritório, loja ou outro espaço?";
- if(/vrf|vrv/.test(s)) return "A DIVACLIMA trabalha com sistemas VRF/VRV. Pretende instalação, manutenção ou assistência técnica?";
- if(/câmara|camara|frigor/.test(s)) return "A DIVACLIMA apresenta serviços para câmaras frigoríficas. Precisa de instalação, manutenção ou reparação?";
- if(/carrier|contentor/.test(s)) return "A DIVACLIMA trabalha com sistemas de refrigeração para contentores Carrier. Qual é a necessidade do equipamento?";
- if(/chiller/.test(s)) return "A DIVACLIMA apresenta serviços de instalação, manutenção e reparação de Chillers. Como podemos ajudar?";
- if(/fancoil/.test(s)) return "A DIVACLIMA trabalha com unidades Fancoil. Precisa de instalação, manutenção ou reparação?";
- if(/uta|ventila/.test(s)) return "A DIVACLIMA apresenta serviços de UTA e ventilação industrial. Descreva brevemente a sua necessidade.";
- if(/contacto|telefone|whatsapp|ligar/.test(s)) return "Pode contactar a equipa através do WhatsApp indicado no website. Também posso ajudar a preparar o seu pedido.";
- return "Posso ajudar com informações sobre os serviços apresentados neste website e orientar o seu pedido. Diga-me qual é o equipamento ou serviço de que precisa. Se a informação não estiver publicada, recomendo contactar directamente a equipa.";
+// Base de conhecimento comercial da DIVACLIMA AVAC.
+// A DIVA só pode afirmar o que está publicado neste website.
+const divaclimaKnowledge = {
+  company: "DIVACLIMA AVAC",
+  areas: ["climatização", "refrigeração", "ventilação"],
+  interventions: ["instalação", "manutenção", "reparação"],
+  services: [
+    "Ar condicionado Split", "Ar condicionado Cassete", "Sistemas VRF / VRV",
+    "Câmaras frigoríficas", "Contentores Carrier", "Chillers", "Fancoils",
+    "UTA (Unidades de Tratamento de Ar)", "Ventilação industrial"
+  ],
+  contact: "WhatsApp +244 935 230 498",
+  email: "divaclimaservico@gmail.com",
+  publicCoverage: "Angola é a área de referência indicada no website; a disponibilidade para cada local deve ser confirmada pela equipa.",
+  restrictions: [
+    "Não existem preços publicados no website.",
+    "Não prometer prazos, disponibilidade, deslocações, garantias ou certificações.",
+    "Não inventar morada, horário, marcas suportadas, clientes ou experiência.",
+    "Questões técnicas específicas devem ser avaliadas por um técnico."
+  ]
+};
+
+function makeReply(q:string, history:{from:string;text:string}[]) {
+ const s=q.toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g,"");
+ const previousAI=history.filter(m=>m.from==="ai").slice(-3).map(m=>m.text);
+ const choose=(options:string[])=>{
+   const fresh=options.filter(x=>!previousAI.includes(x));
+   return fresh[0] || options[(history.length+1)%options.length];
+ };
+ const greeting=/^(ola|oi|bom dia|boa tarde|boa noite|saudacoes|tudo bem|como estas|como esta)[!,.?\\s]*$/.test(s.trim());
+ if(greeting) {
+   const hourGreeting=/boa tarde/.test(s)?"Boa tarde":/boa noite/.test(s)?"Boa noite":/bom dia/.test(s)?"Bom dia":"Olá";
+   return choose([
+    `${hourGreeting}! Seja bem-vindo à DIVACLIMA AVAC. Sou a DIVA e vou ajudar a encaminhar o seu pedido. Procura instalação, manutenção ou reparação?`,
+    `${hourGreeting}! Obrigada por contactar a DIVACLIMA AVAC. Para o orientar correctamente, diga-me: que equipamento ou sistema precisa de assistência?`,
+    `${hourGreeting}! Está a falar com a assistente digital da DIVACLIMA AVAC. Como podemos ajudar com o seu sistema de climatização ou refrigeração?`
+   ]);
+ }
+ if(/obrigad|agradeco|agradeço/.test(s)) return choose(["Disponha. Se precisar de assistência, posso ajudar a organizar o pedido para a equipa da DIVACLIMA AVAC.","Estamos disponíveis para orientar o seu pedido. Quer avançar com uma avaliação ou orçamento?"]);
+ if(/preco|precos|quanto custa|valor|orcamento|orçamento|caro|barato|desconto/.test(s)) {
+   if(/caro|muito|desconto|nao tenho|não tenho|sem dinheiro/.test(s)) return choose([
+    "Compreendo a sua preocupação com o investimento. O valor depende do equipamento, do tipo de intervenção e das condições no local. Se me indicar esses dados, organizo o pedido para a equipa avaliar, sem compromisso de preço nesta conversa.",
+    "É importante encontrar uma solução adequada ao seu orçamento. A DIVACLIMA não publica uma tabela de preços neste website; o valor precisa de ser avaliado conforme o serviço. Que equipamento pretende intervencionar?"
+   ]);
+   return choose([
+    "Para não lhe indicar um valor incorrecto: os preços não estão publicados no website e dependem do equipamento e da intervenção. É instalação, manutenção ou reparação? E de que equipamento se trata?",
+    "Posso encaminhar um pedido de orçamento. Primeiro preciso de identificar o serviço e o equipamento. Está a procurar instalação, manutenção ou reparação?"
+   ]);
+ }
+ if(/servicos|serviço|servicos|o que fazem|trabalham com|especialidade/.test(s)) return choose([
+   "A DIVACLIMA AVAC apresenta serviços de instalação, manutenção e reparação de Split, Cassete, sistemas VRF/VRV, câmaras frigoríficas, contentores Carrier, Chillers, Fancoils, UTA e ventilação industrial. Qual destes serviços procura?",
+   "Trabalhamos, de acordo com as áreas publicadas no website, com climatização, refrigeração e ventilação: Split, Cassete, VRF/VRV, câmaras frigoríficas, Carrier, Chillers, Fancoils, UTA e ventilação industrial. Qual é a sua necessidade?"
+ ]);
+ if(/split/.test(s)) return choose(["A DIVACLIMA apresenta instalação, manutenção e reparação de ar condicionado Split. O equipamento está a precisar de instalação, revisão ou reparação?","Podemos orientar o seu pedido para ar condicionado Split. Qual é o problema ou trabalho que pretende realizar?"]);
+ if(/cassete/.test(s)) return choose(["A DIVACLIMA apresenta instalação, manutenção e reparação de ar condicionado Cassete. É uma instalação nova ou precisa de assistência num equipamento existente?","Para equipamento Cassete, a empresa indica serviços de instalação, manutenção e reparação. O que está a acontecer com o equipamento?"]);
+ if(/vrf|vrv/.test(s)) return choose(["A DIVACLIMA inclui sistemas VRF/VRV nas suas áreas de intervenção. Procura instalação, manutenção ou diagnóstico de uma avaria?","Podemos encaminhar o seu pedido relativo a VRF/VRV. Trata-se de um sistema novo ou já instalado?"]);
+ if(/camara|frigor/.test(s)) return choose(["A DIVACLIMA apresenta serviços para câmaras frigoríficas. Precisa de instalação, manutenção ou reparação?","Entendido: o seu pedido está relacionado com refrigeração/câmara frigorífica. O equipamento deixou de refrigerar ou procura uma instalação?"]);
+ if(/carrier|contentor/.test(s)) return choose(["A DIVACLIMA inclui sistemas de refrigeração para contentores Carrier nas áreas publicadas. Precisa de manutenção, reparação ou instalação?","Posso encaminhar o pedido relativo ao contentor Carrier. Qual é a intervenção pretendida e onde está localizado o equipamento?"]);
+ if(/chiller/.test(s)) return choose(["A DIVACLIMA apresenta serviços de instalação, manutenção e reparação de Chillers. O que pretende fazer no sistema?","Para um Chiller, diga-me se procura uma instalação, manutenção preventiva ou assistência por avaria."]);
+ if(/fancoil/.test(s)) return choose(["A DIVACLIMA inclui unidades Fancoil nas suas áreas de intervenção. Precisa de instalação, manutenção ou reparação?","Entendido. O pedido é sobre Fancoil. É uma unidade que já está instalada ou pretende instalar uma nova?"]);
+ if(/uta|unidade de tratamento|ventila/.test(s)) return choose(["A DIVACLIMA apresenta serviços de UTA e ventilação industrial. Procura instalação, manutenção ou reparação?","Podemos organizar o seu pedido de UTA/ventilação industrial. É para um edifício comercial, industrial ou outro espaço?"]);
+ if(/instalacao|instalar|montar/.test(s)) return choose(["Perfeito. Para uma instalação, qual é o tipo de equipamento e em que província e município será realizado o trabalho?","Vamos organizar o pedido de instalação. Que sistema pretende instalar: Split, Cassete, VRF/VRV, câmara frigorífica ou outro?"]);
+ if(/manutencao|revisao|limpeza/.test(s)) return choose(["A manutenção depende do tipo e do estado do equipamento. Qual é o sistema e há quanto tempo apresenta necessidade de assistência?","Certo. Para encaminhar a manutenção, indique-me o equipamento e a localização (província e município)."]);
+ if(/reparacao|avaria|nao funciona|nao liga|parou|barulho|fuga|vazamento/.test(s)) return choose(["Percebi. Para uma avaria, não vou presumir a causa sem avaliação técnica. Qual é o equipamento e que sintoma está a apresentar?","Vamos encaminhar a assistência. Diga-me o tipo de equipamento, o que está a acontecer e em que local se encontra."]);
+ if(/onde|localizacao|localização|provincia|província|municipio|município|atendem|deslocam/.test(s)) return choose(["O website indica Angola como área de referência, mas não apresenta uma lista confirmada de zonas de atendimento. Em que província e município está o equipamento? A equipa poderá confirmar a disponibilidade.","Para confirmar se a equipa consegue atender a sua zona, preciso da província e do município. Onde será realizado o serviço?"]);
+ if(/contacto|telefone|whatsapp|ligar|email|e-mail/.test(s)) return "Pode contactar directamente a equipa pelo WhatsApp: +244 935 230 498. O email indicado no website é divaclimaservico@gmail.com. Se preferir, posso ajudar a organizar os dados do pedido antes do contacto.";
+ if(/pensar|depois|mais tarde|vou ver|vou analisar/.test(s)) return choose(["Sem problema. Para facilitar quando decidir avançar, basta indicar o equipamento e o tipo de intervenção. A equipa poderá depois avaliar o pedido.","Compreendo. Fica à vontade para voltar quando desejar. Se ajudar, posso deixar já identificado o serviço de que precisa."]);
+ if(/ja tenho|já tenho|outro tecnico|outro técnico|concorrente/.test(s)) return choose(["Compreendo. Se quiser uma segunda avaliação ou precisar de outro serviço, a DIVACLIMA apresenta soluções de instalação, manutenção e reparação nas áreas indicadas no website. Há algum equipamento em que possamos ajudar?","Sem problema. Posso esclarecer as áreas de serviço da DIVACLIMA para que tenha essa opção quando precisar. Qual é o tipo de sistema que utiliza?"]);
+ if(/garantia|certificado|certificacao|certificação|anos de experiencia|referencias|referências|clientes/.test(s)) return "Essa informação não está especificada no website e não quero transmitir-lhe um dado incorrecto. Posso encaminhar a pergunta à equipa pelo WhatsApp +244 935 230 498 para confirmação.";
+ if(/humano|pessoa|responsavel|responsável|tecnico|técnico|falar com alguem|falar com alguém/.test(s)) return "Claro. Pode falar directamente com a equipa da DIVACLIMA AVAC pelo WhatsApp +244 935 230 498. Se me disser o assunto, também posso organizar o resumo do pedido.";
+ if(/sim|isso|exacto|exato|correcto|correto/.test(s)) return choose(["Óptimo. Para avançarmos, qual é o equipamento e em que município será feita a intervenção?","Perfeito. Diga-me só se pretende instalação, manutenção ou reparação, para eu organizar o pedido correctamente."]);
+ const userCount=history.filter(m=>m.from==="user").length;
+ if(userCount>2 && history.length>4) return choose([
+  "Quero garantir que o seu pedido chega à equipa com informação útil. Diga-me apenas duas coisas: qual é o equipamento e que intervenção pretende?",
+  "Para não lhe repetir informações, vamos avançar com o essencial: qual é o equipamento, qual é o problema e em que município está?",
+  "Posso ajudar a encaminhar o pedido, mas essa informação específica não está publicada no website. A equipa confirma pelo WhatsApp +244 935 230 498."
+ ]);
+ return choose([
+  "Para o orientar correctamente, diga-me qual é o equipamento ou sistema: Split, Cassete, VRF/VRV, câmara frigorífica, Carrier, Chiller, Fancoil, UTA ou ventilação industrial.",
+  "Entendi. A informação que tenho confirmada é a que está publicada neste website. Pode explicar se procura instalação, manutenção ou reparação e indicar o equipamento?",
+  "Posso ajudar a preparar o contacto com a equipa. Qual é a sua necessidade principal e em que província/município se encontra?"
+ ]);
 }
 function ImageFrame({src,alt,className=""}:{src:string;alt:string;className?:string}) {
  const [failed,setFailed]=useState(false);
@@ -87,7 +156,7 @@ function DivaclimaSite() {
  const [messages,setMessages]=useState([{from:"ai",text:"Olá! Sou a DIVA, assistente digital da DIVACLIMA AVAC. Estou aqui para orientar o seu pedido de climatização ou refrigeração. Em que posso ajudar?"}]);
  const visibleProjects=filter==="Todos"?projects:projects.filter(p=>p.category===filter);
  const municipalityOptions=useMemo(()=>municipalities[province]||[],[province]);
- const send=(value=input)=>{const clean=value.trim();if(!clean)return;setMessages(old=>[...old,{from:"user",text:clean},{from:"ai",text:makeReply(clean)}]);setInput("");};
+ const send=(value=input)=>{const clean=value.trim();if(!clean)return;setMessages(old=>{const reply=makeReply(clean,old);return [...old,{from:"user",text:clean},{from:"ai",text:reply}];});setInput("");};
  const wa=(text:string)=>"https://wa.me/"+phone+"?text="+encodeURIComponent(text);
  const submit=(e:FormEvent<HTMLFormElement>)=>{e.preventDefault();const d=new FormData(e.currentTarget);const body=["PEDIDO DE ORÇAMENTO — DIVACLIMA AVAC","", "Nome: "+d.get("name"),"Telefone: "+d.get("tel"),"Email: "+(d.get("email")||"Não indicado"),"Serviço: "+d.get("service"),"Tipo de intervenção: "+d.get("type"),"Província: "+province,"Município: "+(municipality==="Outro município (indicar abaixo)"?d.get("otherMunicipality"):municipality),"Bairro / Morada: "+d.get("address"),"Descrição: "+d.get("message")].join("\n");window.open(wa(body),"_blank","noopener,noreferrer");};
  return <main className="min-h-screen bg-white text-slate-700">
@@ -111,7 +180,7 @@ function DivaclimaSite() {
   <footer className="bg-[#06245C] text-white"><div className="mx-auto grid max-w-7xl gap-10 px-5 py-14 sm:px-8 md:grid-cols-[1.2fr_.8fr_.8fr]"><div><div className="flex items-center gap-3"><ImageFrame src={logo} alt="" className="h-12 w-12 rounded-xl bg-white object-contain"/><b className="text-lg font-black">DIVACLIMA <span className="text-[#58A9FF]">AVAC</span></b></div><p className="mt-5 max-w-sm text-xs leading-6 text-blue-100/75">Instalação, manutenção e reparação de sistemas de climatização, refrigeração e ventilação.</p></div><div><b className="text-xs tracking-widest text-[#58A9FF]">NAVEGAÇÃO</b><div className="mt-5 grid gap-3 text-xs text-blue-100/80"><a href="#empresa">Empresa</a><a href="#servicos">Serviços</a><a href="#projectos">Projectos</a><a href="#contactos">Contactos</a></div></div><div><b className="text-xs tracking-widest text-[#58A9FF]">CONTACTOS</b><div className="mt-5 grid gap-3 text-xs text-blue-100/80"><span>+244 935 230 498</span><span>divaclimaservico@gmail.com</span><span>Angola</span></div></div></div><div className="border-t border-white/15 px-5 py-6 text-center text-[10px] tracking-wider text-blue-100/60">© 2027 DIVACLIMA AVAC. TODOS OS DIREITOS RESERVADOS.</div></footer>
   <a href={wa("Olá, DIVACLIMA. Gostaria de falar com a vossa equipa.")} target="_blank" rel="noreferrer" aria-label="Contactar pelo WhatsApp" className="whatsapp-pulse fixed bottom-5 left-5 z-40 grid h-14 w-14 place-items-center rounded-full bg-[#1FB24A] text-white shadow-xl shadow-green-900/30 transition hover:scale-110"><MessageCircle size={26}/></a>
   <button onClick={()=>setChatOpen(true)} className="fixed bottom-5 right-5 z-40 flex items-center gap-2 rounded-xl bg-[#06245C] px-4 py-3.5 text-sm font-extrabold text-white shadow-xl transition hover:bg-[#0A6FD8]"><span className="grid h-8 w-8 place-items-center rounded-full bg-[#EAF6FF] text-[#0A6FD8]"><Sparkles size={17}/></span><span className="text-left"><b className="block">DIVA AI</b><small className="text-[9px] font-medium text-blue-100">Assistente digital</small></span></button>
-  {chatOpen&&<div className="fixed bottom-24 right-4 z-50 flex h-[min(600px,calc(100vh-8rem))] w-[min(400px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-blue-100 bg-white shadow-2xl"><div className="flex items-center justify-between bg-[#06245C] px-5 py-4 text-white"><div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-full border border-white/20 bg-[#0A6FD8]"><Sparkles/></span><span><b className="block text-sm">DIVA AI</b><small className="text-[10px] text-blue-100">Assistente digital DIVACLIMA</small></span></div><button onClick={()=>setChatOpen(false)} aria-label="Fechar assistente"><X size={20}/></button></div><div className="flex-1 space-y-3 overflow-y-auto bg-[#EAF6FF] p-4">{messages.map((m,i)=><div key={i} className={"max-w-[88%] whitespace-pre-line rounded-2xl px-4 py-3 text-xs leading-5 "+(m.from==="user"?"ml-auto rounded-br-sm bg-[#0A6FD8] text-white":"rounded-bl-sm border border-blue-100 bg-white text-slate-700 shadow-sm")}>{m.text}</div>)}<div className="flex flex-wrap gap-2">{["Que serviços oferecem?","Fazem manutenção de Split?","Quero pedir orçamento"].map(q=><button key={q} onClick={()=>send(q)} className="rounded-full border border-blue-200 bg-white px-3 py-2 text-[10px] font-bold text-[#0A6FD8]">{q}</button>)}</div></div><form onSubmit={e=>{e.preventDefault();send();}} className="flex items-center gap-2 border-t border-blue-100 p-3"><input value={input} onChange={e=>setInput(e.target.value)} placeholder="Escreva a sua mensagem..." className="min-w-0 flex-1 rounded-lg bg-slate-100 px-4 py-3 text-xs outline-none focus:ring-2 focus:ring-blue-200"/><button type="submit" aria-label="Enviar mensagem" className="grid h-11 w-11 place-items-center rounded-lg bg-[#0A6FD8] text-white"><Send size={17}/></button></form><p className="px-4 pb-3 text-center text-[9px] text-slate-400">Respostas baseadas nas informações publicadas neste website.</p></div>}
+  {chatOpen&&<div className="fixed bottom-24 right-4 z-50 flex h-[min(600px,calc(100vh-8rem))] w-[min(400px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-blue-100 bg-white shadow-2xl"><div className="flex items-center justify-between bg-[#06245C] px-5 py-4 text-white"><div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-full border border-white/20 bg-[#0A6FD8]"><Sparkles/></span><span><b className="block text-sm">DIVA AI</b><small className="text-[10px] text-blue-100">Assistente digital DIVACLIMA</small></span></div><button onClick={()=>setChatOpen(false)} aria-label="Fechar assistente"><X size={20}/></button></div><div className="flex-1 space-y-3 overflow-y-auto bg-[#EAF6FF] p-4">{messages.map((m,i)=><div key={i} className={"max-w-[88%] whitespace-pre-line rounded-2xl px-4 py-3 text-xs leading-5 "+(m.from==="user"?"ml-auto rounded-br-sm bg-[#0A6FD8] text-white":"rounded-bl-sm border border-blue-100 bg-white text-slate-700 shadow-sm")}>{m.text}</div>)}<div className="flex flex-wrap gap-2">{["Que serviços oferecem?","Fazem manutenção de Split?","Quero pedir orçamento"].map(q=><button key={q} onClick={()=>send(q)} className="rounded-full border border-blue-200 bg-white px-3 py-2 text-[10px] font-bold text-[#0A6FD8]">{q}</button>)}<a href={wa("Olá, DIVACLIMA AVAC. Gostaria de continuar o atendimento.\\n\\nConversa com a DIVA:\\n"+messages.slice(-8).map(m=>(m.from==="user"?"Cliente: ":"DIVA: ")+m.text).join("\\n"))} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-full bg-[#1FB24A] px-3 py-2 text-[10px] font-extrabold text-white"><MessageCircle size={12}/> Continuar no WhatsApp</a></div></div><form onSubmit={e=>{e.preventDefault();send();}} className="flex items-center gap-2 border-t border-blue-100 p-3"><input value={input} onChange={e=>setInput(e.target.value)} placeholder="Escreva a sua mensagem..." className="min-w-0 flex-1 rounded-lg bg-slate-100 px-4 py-3 text-xs outline-none focus:ring-2 focus:ring-blue-200"/><button type="submit" aria-label="Enviar mensagem" className="grid h-11 w-11 place-items-center rounded-lg bg-[#0A6FD8] text-white"><Send size={17}/></button></form><p className="px-4 pb-3 text-center text-[9px] text-slate-400">Respostas baseadas nas informações publicadas neste website.</p></div>}
   {selected&&<div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#06245C]/85 p-4" onClick={()=>setSelected(null)}><div className="max-h-[90vh] w-full max-w-3xl overflow-auto rounded-2xl bg-white" onClick={e=>e.stopPropagation()}><div className="relative"><ImageFrame src={selected.image} alt={selected.title} className="max-h-[55vh] w-full object-cover"/><button onClick={()=>setSelected(null)} className="absolute right-4 top-4 grid h-10 w-10 place-items-center rounded-lg bg-white text-[#06245C]" aria-label="Fechar"><X/></button></div><div className="p-7"><span className="text-[10px] font-extrabold uppercase tracking-widest text-[#0A6FD8]">{selected.category}</span><h3 className="mt-2 text-2xl font-black text-[#06245C]">{selected.title}</h3><p className="mt-3 text-sm leading-7 text-slate-600">{selected.description}</p><a href={wa("Olá, DIVACLIMA. Gostaria de informações sobre: "+selected.title)} target="_blank" rel="noreferrer" className="mt-6 inline-flex items-center gap-2 rounded-lg bg-[#1FB24A] px-6 py-3 text-sm font-extrabold text-white">Consultar serviço <ArrowRight size={16}/></a></div></div></div>}
   <style>{`@keyframes waPulse{0%{box-shadow:0 0 0 0 rgba(31,178,74,.55)}70%{box-shadow:0 0 0 15px rgba(31,178,74,0)}100%{box-shadow:0 0 0 0 rgba(31,178,74,0)}}.whatsapp-pulse{animation:waPulse 2s infinite}`}</style>
  </main>;
