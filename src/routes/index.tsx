@@ -87,67 +87,52 @@ const divaclimaKnowledge = {
 };
 
 function makeReply(q:string, history:{from:string;text:string}[]) {
- const s=q.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
- const previousAI=history.filter(m=>m.from==="ai").slice(-3).map(m=>m.text);
+ const s=q.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim();
+ const userMessages=history.filter(m=>m.from==="user").map(m=>m.text);
+ const allUser=(userMessages.join(" ")+" "+q).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+ const has=(r:RegExp)=>r.test(s);
  const choose=(options:string[])=>{
-   const fresh=options.filter(x=>!previousAI.includes(x));
-   return fresh[0] || options[(history.length+1)%options.length];
+  const used=history.filter(m=>m.from==="ai").slice(-4).map(m=>m.text);
+  return options.find(x=>!used.includes(x))||options[history.length%options.length];
  };
- const greeting=/^(ola|oi|bom dia|boa tarde|boa noite|saudacoes|tudo bem|como estas|como esta)[!,.?\s]*$/.test(s.trim());
- if(greeting) {
-   const hourGreeting=/boa tarde/.test(s)?"Boa tarde":/boa noite/.test(s)?"Boa noite":/bom dia/.test(s)?"Bom dia":"Olá";
-   return choose([
-    `${hourGreeting}! Seja bem-vindo à DIVACLIMA AVAC. Sou a DIVA e vou ajudar a encaminhar o seu pedido. Procura instalação, manutenção ou reparação?`,
-    `${hourGreeting}! Obrigada por contactar a DIVACLIMA AVAC. Para o orientar correctamente, diga-me: que equipamento ou sistema precisa de assistência?`,
-    `${hourGreeting}! Está a falar com a assistente digital da DIVACLIMA AVAC. Como podemos ajudar com o seu sistema de climatização ou refrigeração?`
-   ]);
+ const equipment=[
+  {r:/split|ar condicionado de parede/,n:"ar condicionado Split"},
+  {r:/cassete/,n:"ar condicionado Cassete"},
+  {r:/vrf|vrv/,n:"sistema VRF/VRV"},
+  {r:/camara|frigorifica|frigorifico|refrigeracao/,n:"câmara frigorífica / refrigeração"},
+  {r:/carrier|contentor/,n:"contentor Carrier"},
+  {r:/chiller/,n:"Chiller"},{r:/fancoil|fan coil/,n:"Fancoil"},
+  {r:/uta|unidade de tratamento/,n:"UTA"},{r:/ventilacao industrial|ventilacao/,n:"ventilação industrial"}
+ ];
+ const foundEquipment=equipment.find(x=>x.r.test(allUser))?.n;
+ const intervention=/instalacao|instalar|montar|novo equipamento/.test(allUser)?"instalação":/manutencao|revisao|limpeza|preventiva/.test(allUser)?"manutenção":/reparacao|avaria|parou|nao funciona|nao liga|fuga|barulho|defeito/.test(allUser)?"reparação":"";
+ const locationMatch=allUser.match(/\b(luanda|huila|huambo|benguela|namibe|cabinda|bie|uige|malanje|zaire|cunene|cuando|cubango|moxico|lunda norte|lunda sul|bengo|cuanza norte|cuanza sul)\b/);
+ const hasPhone=/(\+?244|9[1-9]\d{7})/.test(allUser);
+ const nameGiven=/chamo-me|meu nome|sou o |sou a |aqui e|aqui é/.test(allUser);
+ const greet=/^(ola|oi|bom dia|boa tarde|boa noite|saudacoes|tudo bem|como estas|como esta)[!,.?\s]*$/.test(s);
+ if(greet) {
+  const h=/boa tarde/.test(s)?"Boa tarde":/boa noite/.test(s)?"Boa noite":/bom dia/.test(s)?"Bom dia":"Olá";
+  return choose([h+"! Seja bem-vindo à DIVACLIMA AVAC. Sou a DIVA e vou tratar do seu pedido com atenção. Está à procura de instalação, manutenção ou reparação?",h+"! Obrigada por contactar a DIVACLIMA AVAC. Para encontrar a solução certa, diga-me: que equipamento precisa de instalar ou assistência?"]);
  }
- if(/obrigad|agradeco|agradeço/.test(s)) return choose(["Disponha. Se precisar de assistência, posso ajudar a organizar o pedido para a equipa da DIVACLIMA AVAC.","Estamos disponíveis para orientar o seu pedido. Quer avançar com uma avaliação ou orçamento?"]);
- if(/preco|precos|quanto custa|valor|orcamento|orçamento|caro|barato|desconto/.test(s)) {
-   if(/caro|muito|desconto|nao tenho|não tenho|sem dinheiro/.test(s)) return choose([
-    "Compreendo a sua preocupação com o investimento. O valor depende do equipamento, do tipo de intervenção e das condições no local. Se me indicar esses dados, organizo o pedido para a equipa avaliar, sem compromisso de preço nesta conversa.",
-    "É importante encontrar uma solução adequada ao seu orçamento. A DIVACLIMA não publica uma tabela de preços neste website; o valor precisa de ser avaliado conforme o serviço. Que equipamento pretende intervencionar?"
-   ]);
-   return choose([
-    "Para não lhe indicar um valor incorrecto: os preços não estão publicados no website e dependem do equipamento e da intervenção. É instalação, manutenção ou reparação? E de que equipamento se trata?",
-    "Posso encaminhar um pedido de orçamento. Primeiro preciso de identificar o serviço e o equipamento. Está a procurar instalação, manutenção ou reparação?"
-   ]);
- }
- if(/servicos|serviço|servicos|o que fazem|trabalham com|especialidade/.test(s)) return choose([
-   "A DIVACLIMA AVAC apresenta serviços de instalação, manutenção e reparação de Split, Cassete, sistemas VRF/VRV, câmaras frigoríficas, contentores Carrier, Chillers, Fancoils, UTA e ventilação industrial. Qual destes serviços procura?",
-   "Trabalhamos, de acordo com as áreas publicadas no website, com climatização, refrigeração e ventilação: Split, Cassete, VRF/VRV, câmaras frigoríficas, Carrier, Chillers, Fancoils, UTA e ventilação industrial. Qual é a sua necessidade?"
- ]);
- if(/split/.test(s)) return choose(["A DIVACLIMA apresenta instalação, manutenção e reparação de ar condicionado Split. O equipamento está a precisar de instalação, revisão ou reparação?","Podemos orientar o seu pedido para ar condicionado Split. Qual é o problema ou trabalho que pretende realizar?"]);
- if(/cassete/.test(s)) return choose(["A DIVACLIMA apresenta instalação, manutenção e reparação de ar condicionado Cassete. É uma instalação nova ou precisa de assistência num equipamento existente?","Para equipamento Cassete, a empresa indica serviços de instalação, manutenção e reparação. O que está a acontecer com o equipamento?"]);
- if(/vrf|vrv/.test(s)) return choose(["A DIVACLIMA inclui sistemas VRF/VRV nas suas áreas de intervenção. Procura instalação, manutenção ou diagnóstico de uma avaria?","Podemos encaminhar o seu pedido relativo a VRF/VRV. Trata-se de um sistema novo ou já instalado?"]);
- if(/camara|frigor/.test(s)) return choose(["A DIVACLIMA apresenta serviços para câmaras frigoríficas. Precisa de instalação, manutenção ou reparação?","Entendido: o seu pedido está relacionado com refrigeração/câmara frigorífica. O equipamento deixou de refrigerar ou procura uma instalação?"]);
- if(/carrier|contentor/.test(s)) return choose(["A DIVACLIMA inclui sistemas de refrigeração para contentores Carrier nas áreas publicadas. Precisa de manutenção, reparação ou instalação?","Posso encaminhar o pedido relativo ao contentor Carrier. Qual é a intervenção pretendida e onde está localizado o equipamento?"]);
- if(/chiller/.test(s)) return choose(["A DIVACLIMA apresenta serviços de instalação, manutenção e reparação de Chillers. O que pretende fazer no sistema?","Para um Chiller, diga-me se procura uma instalação, manutenção preventiva ou assistência por avaria."]);
- if(/fancoil/.test(s)) return choose(["A DIVACLIMA inclui unidades Fancoil nas suas áreas de intervenção. Precisa de instalação, manutenção ou reparação?","Entendido. O pedido é sobre Fancoil. É uma unidade que já está instalada ou pretende instalar uma nova?"]);
- if(/uta|unidade de tratamento|ventila/.test(s)) return choose(["A DIVACLIMA apresenta serviços de UTA e ventilação industrial. Procura instalação, manutenção ou reparação?","Podemos organizar o seu pedido de UTA/ventilação industrial. É para um edifício comercial, industrial ou outro espaço?"]);
- if(/instalacao|instalar|montar/.test(s)) return choose(["Perfeito. Para uma instalação, qual é o tipo de equipamento e em que província e município será realizado o trabalho?","Vamos organizar o pedido de instalação. Que sistema pretende instalar: Split, Cassete, VRF/VRV, câmara frigorífica ou outro?"]);
- if(/manutencao|revisao|limpeza/.test(s)) return choose(["A manutenção depende do tipo e do estado do equipamento. Qual é o sistema e há quanto tempo apresenta necessidade de assistência?","Certo. Para encaminhar a manutenção, indique-me o equipamento e a localização (província e município)."]);
- if(/reparacao|avaria|nao funciona|nao liga|parou|barulho|fuga|vazamento/.test(s)) return choose(["Percebi. Para uma avaria, não vou presumir a causa sem avaliação técnica. Qual é o equipamento e que sintoma está a apresentar?","Vamos encaminhar a assistência. Diga-me o tipo de equipamento, o que está a acontecer e em que local se encontra."]);
- if(/onde|localizacao|localização|provincia|província|municipio|município|atendem|deslocam/.test(s)) return choose(["O website indica Angola como área de referência, mas não apresenta uma lista confirmada de zonas de atendimento. Em que província e município está o equipamento? A equipa poderá confirmar a disponibilidade.","Para confirmar se a equipa consegue atender a sua zona, preciso da província e do município. Onde será realizado o serviço?"]);
- if(/contacto|telefone|whatsapp|ligar|email|e-mail/.test(s)) return "Pode contactar directamente a equipa pelo WhatsApp: +244 935 230 498. O email indicado no website é divaclimaservico@gmail.com. Se preferir, posso ajudar a organizar os dados do pedido antes do contacto.";
- if(/pensar|depois|mais tarde|vou ver|vou analisar/.test(s)) return choose(["Sem problema. Para facilitar quando decidir avançar, basta indicar o equipamento e o tipo de intervenção. A equipa poderá depois avaliar o pedido.","Compreendo. Fica à vontade para voltar quando desejar. Se ajudar, posso deixar já identificado o serviço de que precisa."]);
- if(/ja tenho|já tenho|outro tecnico|outro técnico|concorrente/.test(s)) return choose(["Compreendo. Se quiser uma segunda avaliação ou precisar de outro serviço, a DIVACLIMA apresenta soluções de instalação, manutenção e reparação nas áreas indicadas no website. Há algum equipamento em que possamos ajudar?","Sem problema. Posso esclarecer as áreas de serviço da DIVACLIMA para que tenha essa opção quando precisar. Qual é o tipo de sistema que utiliza?"]);
- if(/garantia|certificado|certificacao|certificação|anos de experiencia|referencias|referências|clientes/.test(s)) return "Essa informação não está especificada no website e não quero transmitir-lhe um dado incorrecto. Posso encaminhar a pergunta à equipa pelo WhatsApp +244 935 230 498 para confirmação.";
- if(/humano|pessoa|responsavel|responsável|tecnico|técnico|falar com alguem|falar com alguém/.test(s)) return "Claro. Pode falar directamente com a equipa da DIVACLIMA AVAC pelo WhatsApp +244 935 230 498. Se me disser o assunto, também posso organizar o resumo do pedido.";
- if(/sim|isso|exacto|exato|correcto|correto/.test(s)) return choose(["Óptimo. Para avançarmos, qual é o equipamento e em que município será feita a intervenção?","Perfeito. Diga-me só se pretende instalação, manutenção ou reparação, para eu organizar o pedido correctamente."]);
- const userCount=history.filter(m=>m.from==="user").length;
- if(userCount>2 && history.length>4) return choose([
-  "Quero garantir que o seu pedido chega à equipa com informação útil. Diga-me apenas duas coisas: qual é o equipamento e que intervenção pretende?",
-  "Para não lhe repetir informações, vamos avançar com o essencial: qual é o equipamento, qual é o problema e em que município está?",
-  "Posso ajudar a encaminhar o pedido, mas essa informação específica não está publicada no website. A equipa confirma pelo WhatsApp +244 935 230 498."
- ]);
- return choose([
-  "Para o orientar correctamente, diga-me qual é o equipamento ou sistema: Split, Cassete, VRF/VRV, câmara frigorífica, Carrier, Chiller, Fancoil, UTA ou ventilação industrial.",
-  "Entendi. A informação que tenho confirmada é a que está publicada neste website. Pode explicar se procura instalação, manutenção ou reparação e indicar o equipamento?",
-  "Posso ajudar a preparar o contacto com a equipa. Qual é a sua necessidade principal e em que província/município se encontra?"
- ]);
-}
-function ImageFrame({src,alt,className=""}:{src:string;alt:string;className?:string}) {
+ if(has(/^obrigad|agrade/)) return choose(["Foi um prazer ajudar. Quer que deixe o seu pedido organizado para a equipa da DIVACLIMA dar seguimento?","Disponha! O próximo passo é simples: posso recolher os dados essenciais e encaminhar o seu pedido para a equipa."]);
+ if(has(/preco|precos|quanto custa|valor|orcamento/)) return choose(["Claro, podemos encaminhar um orçamento. O valor depende do equipamento, do tipo de intervenção e das condições no local; não quero indicar um preço sem avaliação. Para começar, qual é o equipamento?","Para receber uma proposta correcta, a equipa precisa de avaliar o serviço e as condições do local. Diga-me primeiro se pretende instalação, manutenção ou reparação."]);
+ if(has(/caro|muito caro|desconto|mais barato|nao tenho dinheiro|sem dinheiro/)) return choose(["Compreendo. O mais importante é encontrar uma solução adequada, sem recomendar um serviço desnecessário. Podemos começar por identificar o problema e pedir à equipa uma avaliação. Qual é o equipamento?","Percebo a sua preocupação com o orçamento. Em vez de lhe prometer um desconto que não posso autorizar, posso organizar o pedido para a equipa analisar a solução indicada. O que precisa de resolver?"]);
+ if(has(/servicos|o que fazem|trabalham com|especialidade/)) return "A DIVACLIMA AVAC apresenta instalação, manutenção e reparação de ar condicionado Split e Cassete, sistemas VRF/VRV, câmaras frigoríficas, contentores Carrier, Chillers, Fancoils, UTA e ventilação industrial. Qual destes serviços corresponde à sua necessidade?";
+ if(has(/garantia|certificado|certificacao|anos de experiencia|clientes|referencias|marcas|prazo|quanto tempo|disponibilidade/)) return "Essa informação não está confirmada no website e prefiro não lhe dar uma resposta que possa estar errada. Posso encaminhar a questão directamente à equipa pelo WhatsApp +244 935 230 498. Quer que prepare também o resumo do serviço que procura?";
+ if(has(/humano|pessoa|responsavel|tecnico|falar com alguem/)) return "Com certeza. Pode falar directamente com a equipa da DIVACLIMA AVAC pelo WhatsApp +244 935 230 498. Se me indicar o assunto e o equipamento, preparo um resumo para facilitar o atendimento.";
+ if(has(/contacto|telefone|whatsapp|email|e-mail|ligar/)) return "Pode contactar a equipa pelo WhatsApp +244 935 230 498 ou pelo email divaclimaservico@gmail.com. Se preferir, continuo a recolher os dados do seu pedido aqui.";
+ if(has(/onde|localizacao|provincia|municipio|atendem|deslocam/)) return "O website apresenta Angola como área de referência, mas a disponibilidade por município precisa de confirmação da equipa. Em que província e município está o equipamento?";
+ if(has(/pensar|depois|mais tarde|vou ver|vou analisar|agora nao/)) return "Sem problema. Para quando decidir avançar, estarei aqui para organizar o pedido. Se quiser, posso já identificar o equipamento e a intervenção para poupar tempo mais tarde.";
+ if(has(/concorrente|outro tecnico|ja tenho quem/)) return "Compreendo. Ter opções é importante. Se precisar de uma segunda avaliação ou de outro serviço, posso encaminhar o seu pedido à DIVACLIMA. Que equipamento está envolvido?";
+ if(has(/urgente|hoje|agora|emergencia/)) return "Percebi que é urgente. Não consigo confirmar disponibilidade da equipa por aqui, mas posso encaminhar o pedido pelo WhatsApp +244 935 230 498. Qual é o equipamento e em que município está?";
+ if(has(/^(sim|isso|exacto|exato|correcto|correto|certo)[!. ]*$/)) return choose(["Óptimo. Para avançarmos, diga-me qual é o equipamento e o que pretende fazer: instalação, manutenção ou reparação.","Perfeito. Em que província e município será realizado o serviço?"]);
+ if(!foundEquipment) return choose(["Vamos encontrar a solução certa. Qual é o equipamento em causa: Split, Cassete, VRF/VRV, câmara frigorífica, Carrier, Chiller, Fancoil, UTA ou ventilação industrial?","Para o encaminhar correctamente, diga-me qual é o sistema e o que pretende: instalar, fazer manutenção ou reparar?"]);
+ if(!intervention) return "Perfeito, já identifiquei que o seu pedido é sobre "+foundEquipment+". Pretende instalação, manutenção ou reparação?";
+ if(!locationMatch) return "Entendido: "+intervention+" de "+foundEquipment+". Em que província e município está localizado o equipamento ou será feito o serviço?";
+ if(!nameGiven) return "Obrigado. Já tenho os pontos principais: "+intervention+" de "+foundEquipment+", na zona de "+locationMatch[0]+". Qual é o seu nome para identificar o pedido?";
+ if(!hasPhone) return "Falta apenas um contacto para a equipa poder dar seguimento. Qual é o seu número de telefone ou WhatsApp?";
+ return "Excelente. Já reuni os dados iniciais para o seu pedido: "+intervention+" de "+foundEquipment+", em "+locationMatch[0]+". Para a equipa avaliar correctamente, descreva brevemente o que pretende ou qual é o problema. Pode também enviar estes dados directamente pelo WhatsApp +244 935 230 498.";
+}function ImageFrame({src,alt,className=""}:{src:string;alt:string;className?:string}) {
  const [failed,setFailed]=useState(false);
  return failed ? <div className={"grid place-items-center bg-gradient-to-br from-[#EAF6FF] to-[#d8eaff] text-[#0A6FD8] "+className}><div className="text-center"><Snowflake className="mx-auto h-9 w-9"/><span className="mt-2 block text-xs font-semibold">Imagem temporariamente indisponível</span></div></div> : <img src={src} alt={alt} loading="lazy" onError={()=>setFailed(true)} className={className}/>;
 }
